@@ -1,120 +1,119 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import Axios from "axios";
-import Box from "@mui/material/Box";
-import { TextField, Container, Stack, Button, Typography } from "@mui/material";
 import { useSnackbar } from "notistack";
+import { Alert, Card, CardContent, CardHeader, Container, Grid, Stack, TextField } from "@mui/material";
+import { LoadingButton } from "@mui/lab";
+import Page from "../components/Page";
+import PageHeader from "../components/PageHeader";
+import { api, errorMessage, getStoredUser } from "../utils/api";
 
-function Settings() {
-  const [passwords, setPasswords] = useState({
-    curr_password: null,
-    password: null,
-    confirm_password: null
-  });
+const EMPTY = { current: "", next: "", confirm: "" };
 
+export default function Settings() {
   const { enqueueSnackbar } = useSnackbar();
+  const user = getStoredUser() || {};
+  const [form, setForm] = useState(EMPTY);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const updatePassword = (event) => {
+  const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+  const mismatch = form.confirm.length > 0 && form.next !== form.confirm;
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-
-    if (passwords.password == null || passwords.password.trim() === '' || passwords.password !== passwords.confirm_password) {
-      enqueueSnackbar("Please enter a valid password",  {
-        variant: "error",
+    setError("");
+    if (!form.current || !form.next) return setError("Fill in your current and new password.");
+    if (form.next.length < 6) return setError("The new password must be at least 6 characters.");
+    if (form.next !== form.confirm) return setError("The new passwords don't match.");
+    if (form.next === form.current) return setError("The new password must be different from the current one.");
+    setSaving(true);
+    try {
+      await Axios.post(api("/api/auth/changePassword"), {
+        passwords: { curr_password: form.current, password: form.next },
       });
-      return;
+      setForm(EMPTY);
+      enqueueSnackbar("Password updated", { variant: "success" });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
     }
-
-    const data = {
-      passwords,
-      email: JSON.parse(localStorage.getItem('user')).email
-    }
-
-    Axios.post(`${process.env.REACT_APP_API_URL}/api/auth/changePassword`, data).then(
-        (response) => {
-          enqueueSnackbar("Password changed Successfully!!", {
-            variant: "success",
-          });
-        }
-    ).catch(err => {
-      if(err.response){
-        enqueueSnackbar(err.response.data.message,  {
-          variant: "error",
-        });
-      }
-    });
-  } 
+    return undefined;
+  };
 
   return (
-    <Container>
-      <Stack spacing={2}>
-      <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          mb={5}
-        >
-          <Typography variant="h4" gutterBottom>
-            Settings
-          </Typography>
+    <Page title="Settings | Pocket Gym">
+      <Container maxWidth="md">
+        <PageHeader title="Settings" subtitle="Manage your sign-in details" />
+        <Stack spacing={3}>
+          <Card>
+            <CardHeader title="Account" />
+            <CardContent>
+              <Grid container spacing={2.5}>
+                <Grid item xs={12} sm={6}>
+                  <TextField label="Username" value={user.username || ""} fullWidth disabled />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField label="Email" value={user.email || ""} fullWidth disabled />
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+
+          <Card component="form" onSubmit={handleSubmit} noValidate>
+            <CardHeader title="Change password" subheader="Use at least 6 characters." />
+            <CardContent>
+              {error && (
+                <Alert severity="error" sx={{ mb: 3 }} role="alert">
+                  {error}
+                </Alert>
+              )}
+              <Grid container spacing={2.5}>
+                <Grid item xs={12}>
+                  <TextField
+                    label="Current password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={form.current}
+                    onChange={set("current")}
+                    fullWidth
+                    required
+                  />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    label="New password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.next}
+                    onChange={set("next")}
+                    fullWidth
+                    required
+                  />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    label="Confirm new password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.confirm}
+                    onChange={set("confirm")}
+                    error={mismatch}
+                    helperText={mismatch ? "Passwords don't match" : " "}
+                    fullWidth
+                    required
+                  />
+                </Grid>
+              </Grid>
+              <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
+                <LoadingButton type="submit" variant="contained" loading={saving}>
+                  Update password
+                </LoadingButton>
+              </Stack>
+            </CardContent>
+          </Card>
         </Stack>
-        <Typography variant="h6" >
-            Update Password
-          </Typography>
-        <TextField
-          required
-          fullWidth
-          value={passwords.curr_password || ""}
-          id="curr-password"
-          label="Password"
-          name="curr_password"
-          size="medium"
-          type="password"
-          // hadnle change goes here
-          onChange={(e) => {
-            setPasswords({ ...passwords, curr_password: e.target.value });
-          }}
-        />
-        
-        <TextField
-          required
-          fullWidth
-          value={passwords.password || ""}
-          id="password"
-          label="New Password"
-          name="password"
-          size="medium"
-          type="password"
-          // hadnle change goes here
-          onChange={(e) => {
-            setPasswords({ ...passwords, password: e.target.value });
-          }}
-        />
-        
-        <TextField
-          required
-          fullWidth
-          value={passwords.confirm_password || ""}
-          id="confirm_password"
-          label="Confirm New Password"
-          name="confirm_password"
-          autoComplete="password"
-          size="medium"
-          type="password"
-          // hadnle change goes here
-          onChange={(e) => {
-            setPasswords({ ...passwords, confirm_password: e.target.value });
-          }}
-        />
-         <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-          <Button
-            variant="contained"
-            onClick={updatePassword}
-          >
-            Save
-          </Button>
-        </Box>
-      </Stack>
-    </Container>
+      </Container>
+    </Page>
   );
 }
-
-export default Settings;

@@ -5,6 +5,7 @@ export default function Button(theme) {
     MuiButton: {
       styleOverrides: {
         root: {
+          boxShadow: 'none',
           '&:hover': {
             boxShadow: 'none'
           }
@@ -12,18 +13,19 @@ export default function Button(theme) {
         sizeLarge: {
           height: 48
         },
+        // flat buttons: no coloured glow underneath
         containedInherit: {
           color: theme.palette.grey[800],
-          boxShadow: theme.customShadows.z8,
+          backgroundColor: theme.palette.grey[300],
           '&:hover': {
             backgroundColor: theme.palette.grey[400]
           }
         },
         containedPrimary: {
-          boxShadow: theme.customShadows.primary
+          '&:hover': { backgroundColor: theme.palette.primary.dark }
         },
         containedSecondary: {
-          boxShadow: theme.customShadows.secondary
+          '&:hover': { backgroundColor: theme.palette.secondary.dark }
         },
         outlinedInherit: {
           border: `1px solid ${theme.palette.grey[500_32]}`,

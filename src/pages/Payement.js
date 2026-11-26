@@ -1,126 +1,155 @@
-import React, { useState, useEffect } from "react";
-import {
-  Box,
-  Typography,
-  Avatar,
-  Stack,
-  Button,
-  Container,
-} from "@mui/material";
-import { DataGrid } from "@mui/x-data-grid";
-import Axios from "axios";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import { useMemo, useState } from "react";
+import { useSnackbar } from "notistack";
+import { Alert, Box, Button, Container, Grid, Stack, Typography } from "@mui/material";
+import Page from "../components/Page";
+import PageHeader from "../components/PageHeader";
+import EntityTable from "../components/EntityTable";
+import EmptyState from "../components/EmptyState";
+import Label from "../components/Label";
 import Iconify from "../components/Iconify";
+import PaymentDialog from "../sections/payments/PaymentDialog";
+import { StatCard } from "../sections/dashboard/DashboardWidgets";
+import useApiData from "../hooks/useApiData";
+import { fullName } from "../utils/api";
+import { fDate } from "../utils/formatTime";
+import { fNumber } from "../utils/formatNumber";
 
-import AddPayment from "./AddPayment";
+const expiryOf = (p) => {
+  const d = new Date(p.date);
+  d.setMonth(d.getMonth() + (p.months || 0));
+  return d;
+};
 
-function Payment() {
+export default function Payments() {
+  const { enqueueSnackbar } = useSnackbar();
+  const { data: payments, loading, error, reload } = useApiData("/api/payment");
+  const { data: members } = useApiData("/api/members");
+  const { data: sports } = useApiData("/api/sportTypes");
   const [open, setOpen] = useState(false);
-  const [payments, setPayments] = useState([]);
+
+  const totals = useMemo(() => {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    return {
+      month: payments.filter((p) => new Date(p.date) >= monthStart).reduce((s, p) => s + (p.amount || 0), 0),
+      credit: payments.reduce((s, p) => s + (p.credit || 0), 0),
+      active: payments.filter((p) => expiryOf(p) > now).length,
+    };
+  }, [payments]);
 
   const columns = [
     {
-      field: "avatar",
-      headerName: "",
-      width: 50,
-      renderCell: (params) => (
-        <Avatar alt="Member Avatar" src={params.row.member.profilePic} />
+      id: "member",
+      label: "Member",
+      sortValue: (p) => fullName(p.member),
+      render: (p) => (
+        <Typography variant="subtitle2" noWrap>
+          {p.member ? fullName(p.member) : "Deleted member"}
+        </Typography>
+      ),
+    },
+    { id: "sport", label: "Sport", sortValue: (p) => p.sportType?.name, render: (p) => p.sportType?.name || "—" },
+    {
+      id: "amount",
+      label: "Paid",
+      align: "right",
+      render: (p) => `${fNumber(p.amount || 0)} DHS`,
+    },
+    {
+      id: "credit",
+      label: "Owed",
+      align: "right",
+      render: (p) =>
+        p.credit > 0 ? <Label color="warning">{fNumber(p.credit)} DHS</Label> : <Label color="success">Paid</Label>,
+    },
+    {
+      id: "date",
+      label: "Period",
+      sortValue: (p) => new Date(p.date).getTime(),
+      render: (p) => (
+        <Box sx={{ whiteSpace: "nowrap" }}>
+          {fDate(p.date)} – {fDate(expiryOf(p))}
+          <Typography variant="caption" display="block" sx={{ color: "text.secondary" }}>
+            {p.months} {p.months === 1 ? "month" : "months"}
+          </Typography>
+        </Box>
       ),
     },
     {
-      field: "firstName",
-      headerName: "First name",
-      width: 200,
-      valueGetter: (params) => params.row.member.firstName,
-    },
-    {
-      field: "lastName",
-      headerName: "Last name",
-      width: 200,
-      valueGetter: (params) => params.row.member.lastName,
-    },
-    {
-      field: "sport",
-      headerName: "Sport Type",
-      width: 200,
-      valueGetter: (params) => params.row.sportType.name,
-    },
-    {
-      field: "amount",
-      headerName: "Paid amount",
-      width: 150,
-      valueGetter: (params) => `${params.row.amount} DH`,
-    },
-    {
-      field: "date",
-      headerName: "Date",
-      width: 250,
-      valueGetter: (params) =>
-        new Date(params.row.date).toLocaleDateString("en-US"),
+      id: "status",
+      label: "Status",
+      sortValue: (p) => expiryOf(p).getTime(),
+      render: (p) =>
+        expiryOf(p) > new Date() ? <Label color="success">Active</Label> : <Label color="error">Expired</Label>,
     },
   ];
 
-  // Display Payment Playground
-  useEffect(() => {
-    Axios.get(`${process.env.REACT_APP_API_URL}/api/payment/`).then((response) => {
-      setPayments(response.data);
-    });
-  }, [open]);
-
-  const handlePayment = () => {
-    setOpen(!open);
-  };
+  const newButton = (
+    <Button variant="contained" startIcon={<Iconify icon="eva:plus-fill" />} onClick={() => setOpen(true)}>
+      New payment
+    </Button>
+  );
 
   return (
-    <Container>
-      <Box sx={{ pb: 5 }}>
-        <Typography variant="h4">Payment</Typography>
-      </Box>
-      <Container>
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="flex-end"
-          mb={5}
-          spacing={2}
-        >
-          <Button
-            variant="contained"
-            to="#"
-            onClick={handlePayment}
-            startIcon={<Iconify icon="eva:plus-fill" />}
-          >
-            New Payment
-          </Button>
-          <AddPayment isOpen={open} toggle={handlePayment} />
-
-          <Button
-            variant="contained"
-            to="#"
-            startIcon={<RefreshIcon />}
-            onClick={() =>
-              console.log(
-                "I'll refresh the page after the comeback of lbachir phone"
-              )
-            }
-          >
-            Refresh
-          </Button>
-        </Stack>
-      </Container>
-      <div style={{ height: 400, width: "100%" }}>
-        <DataGrid
-          rows={payments}
+    <Page title="Payments | Pocket Gym">
+      <Container maxWidth="xl">
+        <PageHeader title="Payments" subtitle="Membership payments and outstanding credit" actions={newButton} />
+        {error && (
+          <Alert severity="error" sx={{ mb: 3 }}>
+            {error}
+          </Alert>
+        )}
+        <Grid container spacing={3} sx={{ mb: 3 }}>
+          <Grid item xs={12} sm={4}>
+            <StatCard loading={loading} color="success" icon="eva:trending-up-fill" label="Collected this month" value={`${fNumber(totals.month)} DHS`} />
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <StatCard
+              loading={loading}
+              color="warning"
+              icon="eva:alert-triangle-fill"
+              label="Outstanding credit"
+              value={`${fNumber(totals.credit)} DHS`}
+            />
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <StatCard loading={loading} color="info" icon="eva:checkmark-circle-2-fill" label="Active memberships" value={totals.active} />
+          </Grid>
+        </Grid>
+        <EntityTable
           columns={columns}
-          pageSize={5}
-          rowsPerPageOptions={[5]}
-          getRowId={(row) => row._id}
-          checkboxSelection
-          disableSelectionOnClick
+          rows={payments}
+          loading={loading}
+          defaultOrderBy="date"
+          defaultOrder="desc"
+          searchPlaceholder="Search by member or sport..."
+          searchText={(p) => `${fullName(p.member)} ${p.sportType?.name || ""}`}
+          emptyState={
+            <EmptyState
+              icon="eva:credit-card-outline"
+              title="No payments yet"
+              description="Record a payment when a member subscribes or renews."
+              action={
+                <Stack direction="row" spacing={1} justifyContent="center">
+                  {newButton}
+                </Stack>
+              }
+            />
+          }
         />
-      </div>
-    </Container>
+      </Container>
+
+      <PaymentDialog
+        open={open}
+        members={members}
+        sports={sports}
+        onClose={() => setOpen(false)}
+        onSaved={(message) => {
+          setOpen(false);
+          enqueueSnackbar(message, { variant: "success" });
+          reload();
+        }}
+      />
+    </Page>
   );
 }
-
-export default Payment;

@@ -1,256 +1,110 @@
-import React, { PureComponent } from "react";
-import { Grid } from "@mui/material";
-import { styled } from "@mui/material/styles";
-import Box from "@mui/material/Box";
-import Paper from "@mui/material/Paper";
-import Card from "@mui/material/Card";
-import CardActions from "@mui/material/CardActions";
-import CardContent from "@mui/material/CardContent";
-import CardHeader from "@mui/material/CardHeader";
-import CardMedia from "@mui/material/CardMedia";
-import Button from "@mui/material/Button";
-import Typography from "@mui/material/Typography";
-import Chip from "@mui/material/Chip";
-import Stack from "@mui/material/Stack";
-import FaceIcon from "@mui/icons-material/Face";
-import SportsMartialArtsIcon from "@mui/icons-material/SportsMartialArts";
-import SportsMmaIcon from "@mui/icons-material/SportsMma";
-import SportsKabaddiIcon from "@mui/icons-material/SportsKabaddi";
-import HomeIcon from "@mui/icons-material/Home";
-import LocalPhoneIcon from "@mui/icons-material/LocalPhone";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import EmailIcon from "@mui/icons-material/Email";
-import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
-import Container from '@mui/material/Container';
+import { Link as RouterLink } from "react-router-dom";
+import { Avatar, Box, Button, Card, CardHeader, Chip, Container, Divider, Grid, Stack, Typography } from "@mui/material";
+import Page from "../components/Page";
+import PageHeader from "../components/PageHeader";
+import Iconify from "../components/Iconify";
+import Label from "../components/Label";
+import EmptyState from "../components/EmptyState";
+import useApiData from "../hooks/useApiData";
+import { getStoredUser, initials, isAdmin } from "../utils/api";
+import { fNumber } from "../utils/formatNumber";
 
-import ImageList from '@mui/material/ImageList';
-import ImageListItem from '@mui/material/ImageListItem';
+export default function Profile() {
+  const user = getStoredUser() || {};
+  const { data: stats } = useApiData("/api/dashboard", {});
+  const { data: sports } = useApiData("/api/sportTypes");
 
-const Item = styled(Paper)(({ theme }) => ({
-  backgroundColor: theme.palette.mode === "dark" ? "#1A2027" : "#fff",
-  ...theme.typography.body2,
-  padding: theme.spacing(1),
-  textAlign: "center",
-  color: theme.palette.text.secondary,
-}));
+  const facts = [
+    { icon: "eva:people-fill", label: "Members", value: fNumber(stats.membersCount || 0), to: "/dashboard/members" },
+    { icon: "mdi:whistle", label: "Trainers", value: fNumber(stats.trainersCount || 0), to: "/dashboard/trainers" },
+    { icon: "eva:grid-fill", label: "Sport types", value: fNumber(sports.length), to: "/dashboard/sportType" },
+    { icon: "eva:trending-up-fill", label: "Total income", value: `${fNumber(stats.totalIncome || 0)} DHS`, to: "/dashboard/payment" },
+  ];
 
-// -------------------------------------------------------
-
-const GYM_PICS = [
-{
-  img: "https://i0.wp.com/stanzaliving.wpcomstaging.com/wp-content/uploads/2021/05/shutterstock_721723381-min.jpg",
-  title: "gym",
-},
-{
-  img: 'https://visitmorocconext.com/wp-content/uploads/2018/03/45688000_1145781102246542_6189081296971497472_n-1024x585.jpg',
-  title: 'Burger',
-},
-{
-  img: 'https://arc-anglerfish-arc2-prod-advancelocal.s3.amazonaws.com/public/XOHGZHSLXBA6ZMMLITG5AR73JU.png',
-  title: 'Camera',
-},
-{
-  img: 'https://cdn2.lamag.com/wp-content/uploads/sites/6/2020/03/los-angeles-gym-closed-danielle-cerullo-CQfNt66ttZM-unsplash.jpg',
-  title: 'Coffee',
-},
-{
-  img: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Rosemount%2C_MN_-_Anytime_Fitness_gym_exterior_%2843460728481%29.jpg',
-  title: 'Hats',
-},
-{
-  img: 'https://hagadone.media.clients.ellingtoncms.com/1016180733%200227%20Apex%20Gym%20BFH2_t1170.jpg',
-  title: 'Honey',
-}
-
-]
-
-function createData(name, calories, fat, carbs, protein) {
-  return { name, calories, fat, carbs, protein };
-}
-
-const rows = [
-  createData("Frozen yoghurt", 159, 6.0, 24, 4.0),
-  createData("Ice cream sandwich", 237, 9.0, 37, 4.3),
-  createData("Eclair", 262, 16.0, 24, 6.0),
-  createData("Cupcake", 305, 3.7, 67, 4.3),
-  createData("Gingerbread", 356, 16.0, 49, 3.9),
-];
-
-function Profil() {
   return (
-    <Container>
-      <Grid container spacing={2}>
-        {/* First row start */}
-        <Grid item xs={6} md={4}>
-          <Card sx={{ maxWidth: 345, marginBottom: '3em'} }>
-            <CardMedia
-              component="img"
-              height="140"
-              image="https://i.ytimg.com/vi/kMT960nm3TQ/maxresdefault.jpg"
-              alt="green iguana"
-            />
-            <CardContent>
-              <Typography gutterBottom variant="h5" component="div">
-              Fitness Heroes
+    <Page title="Profile | Pocket Gym">
+      <Container maxWidth="lg">
+        <PageHeader title="Profile" subtitle="Your account and a snapshot of the gym" />
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={4}>
+            <Card sx={{ p: 4, textAlign: "center" }}>
+              <Avatar sx={{ width: 96, height: 96, mx: "auto", mb: 2, fontSize: 36, bgcolor: "primary.main", color: "common.white" }}>
+                {initials(user.username)}
+              </Avatar>
+              <Typography variant="h5">{user.username}</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+                {user.email}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Description: Leader of fitness in Morocco! The best equipments and the best coaches at your service with the best quality-price ratio.
-              </Typography>
-            </CardContent>
-          </Card>
-          <Card sx={{ maxWidth: 345, marginBottom: '3em'} }>
-            <CardContent>
-              <Typography gutterBottom variant="h5" component="div">
-                About
-              </Typography>
-              <Stack spacing={0.5}>
-                <Item>
-                  <Grid container spacing={2}>
-                    <Grid item xs={2}>
-                      <Item>
-                        <HomeIcon />
-                      </Item>
-                    </Grid>
-                    <Grid item xs={10}>
-                      <Item>Agadir hay salam lbatwar</Item>
-                    </Grid>
-                  </Grid>
-                </Item>
-                <Item>
-                  <Grid container spacing={2}>
-                    <Grid item xs={2}>
-                      <Item>
-                        <LocalPhoneIcon />
-                      </Item>
-                    </Grid>
-                    <Grid item xs={10}>
-                      <Item>0605261694</Item>
-                    </Grid>
-                  </Grid>
-                </Item>
-                <Item>
-                  <Grid container spacing={2}>
-                    <Grid item xs={2}>
-                      <Item>
-                        <EmailIcon />
-                      </Item>
-                    </Grid>
-                    <Grid item xs={10}>
-                      <Item>outidrarinebachir@gmail.com</Item>
-                    </Grid>
-                  </Grid>
-                </Item>
-              </Stack>
-            </CardContent>
-          </Card>
-          <Card sx={{ maxWidth: 345, padding: "1rem", marginBottom: '3em' }}>
-            <Item>
-              <Typography
-                gutterBottom
-                variant="h5"
-                component="div"
-                sx={{ marginBottom: "20px" }}
+              <Label color={isAdmin(user) ? "info" : "default"}>{isAdmin(user) ? "Administrator" : "Receptionist"}</Label>
+              <Divider sx={{ my: 3 }} />
+              <Button
+                fullWidth
+                variant="outlined"
+                component={RouterLink}
+                to="/dashboard/settings"
+                startIcon={<Iconify icon="eva:lock-outline" />}
               >
-                Sport Types
-              </Typography>
-              <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-                <Chip
-                  icon={<SportsMartialArtsIcon />}
-                  label="Karate"
-                  variant="outlined"
-                  sx={{ marginBottom: "8px" }}
-                />
-                <Chip
-                  icon={<SportsMmaIcon />}
-                  label="Box"
-                  variant="outlined"
-                  sx={{ marginBottom: "8px" }}
-                />
-                <Chip
-                  icon={<SportsKabaddiIcon />}
-                  label="Full Contact"
-                  variant="outlined"
-                  sx={{ marginBottom: "8px" }}
-                />
-                <Chip
-                  icon={<SportsKabaddiIcon />}
-                  label="Full Contact"
-                  variant="outlined"
-                />
-              </Stack>
-            </Item>
-          </Card>
-        </Grid>
-        {/* Second Item */}
-        <Grid item xs={6} md={8}>
-        <Container style={{ display: "flex", justifyContent: "space-around" }}>
-            {/* First Item */}
-            <Card>
-              <CardContent>
-                <Typography gutterBottom variant="h5" component="div">
-                  Pictures
-                </Typography>
-                <Stack spacing={2}>
-                  <Item>
-                  <ImageList cols={2} >
-                    {GYM_PICS.map((item) => (
-                      <ImageListItem key={item.img}>
-                        <img
-                          src={`${item.img}`}
-                          srcSet={`${item.img}`}
-                          alt={item.title}
-                          loading="lazy"
-                        />
-                      </ImageListItem>
-                    ))}
-                  </ImageList>
-                  </Item>
-                </Stack>
-              </CardContent>
+                Change password
+              </Button>
             </Card>
-            {/* Second Item */}
-            <Card>
-              <CardContent>
-                <Typography gutterBottom variant="h5" component="div">
-                  Total Revenue
-                </Typography>
-                <Stack spacing={2}>
-                  <Item>
-                    <Grid container spacing={2}>
-                      <Grid item xs={2}>
-                        <Item>
-                          <HomeIcon />
-                        </Item>
-                      </Grid>
-                      <Grid item xs={10}>
-                        <Item>Agadir hay salam lbatwar</Item>
-                      </Grid>
-                    </Grid>
-                  </Item>
-                </Stack>
-              </CardContent>
-            </Card>
-          </Container>
-        </Grid>
-        {/* First row End */}
-        {/* second row start */}
+          </Grid>
 
-        {/* Second Item */}
-        
-        {/* second row End */}
-        {/* Third row satrt */}
-        
-        {/* Second Item */}
-        
-        {/* Third row satrt */}
-      </Grid>
-    </Container>
+          <Grid item xs={12} md={8}>
+            <Stack spacing={3}>
+              <Card>
+                <CardHeader title="Gym at a glance" />
+                <Grid container sx={{ p: 2 }}>
+                  {facts.map((fact) => (
+                    <Grid key={fact.label} item xs={6} sm={3}>
+                      <Box
+                        component={RouterLink}
+                        to={fact.to}
+                        sx={{
+                          display: "block",
+                          p: 2,
+                          borderRadius: 1.5,
+                          textAlign: "center",
+                          color: "inherit",
+                          textDecoration: "none",
+                          "&:hover": { bgcolor: "action.hover" },
+                        }}
+                      >
+                        <Iconify icon={fact.icon} width={28} height={28} sx={{ color: "primary.main", mb: 1 }} />
+                        <Typography variant="h5">{fact.value}</Typography>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                          {fact.label}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Card>
+
+              <Card>
+                <CardHeader title="Sports offered" />
+                {sports.length === 0 ? (
+                  <EmptyState
+                    compact
+                    icon="eva:grid-outline"
+                    title="No sport types yet"
+                    action={
+                      <Button component={RouterLink} to="/dashboard/sportType" variant="outlined">
+                        Add sport types
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <Stack direction="row" spacing={1} sx={{ p: 3, flexWrap: "wrap", rowGap: 1 }}>
+                    {sports.map((s) => (
+                      <Chip key={s._id} label={s.name} icon={<Iconify icon="mdi:dumbbell" width={18} height={18} />} />
+                    ))}
+                  </Stack>
+                )}
+              </Card>
+            </Stack>
+          </Grid>
+        </Grid>
+      </Container>
+    </Page>
   );
 }
-
-export default Profil;

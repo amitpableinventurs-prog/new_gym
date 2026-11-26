@@ -21,7 +21,7 @@ const RootStyle = styled(Page)(({ theme }) => ({
 
 export default function Page404() {
   return (
-    <RootStyle title="404 Page Not Found | My Gym">
+    <RootStyle title="Page not found | Pocket Gym">
       <Container>
         <MotionContainer initial="initial" open>
           <Box sx={{ maxWidth: 480, margin: 'auto', textAlign: 'center' }}>
@@ -43,8 +43,8 @@ export default function Page404() {
               />
             </motion.div>
 
-            <Button to="/" size="large" variant="contained" component={RouterLink}>
-              Go to Home
+            <Button to="/dashboard/app" size="large" variant="contained" component={RouterLink}>
+              Back to dashboard
             </Button>
           </Box>
         </MotionContainer>

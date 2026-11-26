@@ -1,186 +1,177 @@
-import React, { useState, useEffect } from "react";
-
+import { useMemo, useState } from "react";
 import Axios from "axios";
-import FullCalendar, { formatDate } from "@fullcalendar/react";
+import { useSnackbar } from "notistack";
+import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import {
-  Card,
-  Table,
-  Stack,
-  Avatar,
-  Button,
-  Checkbox,
-  TableRow,
-  TableBody,
-  TableCell,
-  Container,
-  Typography,
-  TableContainer,
-  TablePagination,
-  Box,
-} from "@mui/material";
-
+import { alpha, styled } from "@mui/material/styles";
+import { Alert, Box, Button, Card, Container } from "@mui/material";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import Page from "../components/Page";
+import PageHeader from "../components/PageHeader";
+import ConfirmDialog from "../components/ConfirmDialog";
+import Iconify from "../components/Iconify";
+import ScheduleDialog from "../sections/schedule/ScheduleDialog";
+import useApiData from "../hooks/useApiData";
+import { api, fullName } from "../utils/api";
 
-import NewSchedule from "./Schedule/NewSchedule";
+// Restyle FullCalendar with the app theme
+const CalendarStyle = styled(Box)(({ theme }) => ({
+  "& .fc": {
+    "--fc-border-color": theme.palette.divider,
+    "--fc-today-bg-color": alpha(theme.palette.primary.main, 0.08),
+    "--fc-event-bg-color": theme.palette.primary.main,
+    "--fc-event-border-color": theme.palette.primary.main,
+    "--fc-page-bg-color": theme.palette.background.paper,
+    fontFamily: theme.typography.fontFamily,
+  },
+  "& .fc .fc-toolbar": { flexWrap: "wrap", gap: theme.spacing(1.5) },
+  "& .fc .fc-toolbar-title": { ...theme.typography.h5 },
+  "& .fc .fc-button": {
+    ...theme.typography.button,
+    textTransform: "capitalize",
+    padding: theme.spacing(0.75, 1.75),
+    boxShadow: "none !important",
+    borderRadius: theme.shape.borderRadius,
+    color: theme.palette.text.primary,
+    backgroundColor: theme.palette.background.paper,
+    borderColor: theme.palette.grey[500_32],
+  },
+  "& .fc .fc-button:hover": { backgroundColor: theme.palette.action.hover },
+  "& .fc .fc-button-primary:not(:disabled).fc-button-active, & .fc .fc-button-primary:not(:disabled):active": {
+    color: theme.palette.common.white,
+    backgroundColor: theme.palette.primary.main,
+    borderColor: theme.palette.primary.main,
+  },
+  "& .fc .fc-button-primary:disabled": {
+    opacity: 1,
+    color: theme.palette.text.disabled,
+    backgroundColor: theme.palette.background.paper,
+    borderColor: theme.palette.grey[500_32],
+  },
+  "& .fc .fc-col-header-cell-cushion": { ...theme.typography.subtitle2, padding: theme.spacing(1, 0) },
+  "& .fc .fc-daygrid-day-number": { ...theme.typography.body2, padding: theme.spacing(1) },
+  "& .fc a": { color: "inherit", textDecoration: "none" },
+  "& .fc .fc-event": { borderRadius: 6, padding: "1px 4px", cursor: "pointer", fontSize: 12 },
+  "& .fc .fc-daygrid-event-dot": { borderColor: theme.palette.primary.main },
+  [theme.breakpoints.down("sm")]: {
+    "& .fc .fc-toolbar": { flexDirection: "column", alignItems: "stretch" },
+    "& .fc .fc-toolbar-chunk": { display: "flex", justifyContent: "center" },
+  },
+}));
+
+// Turn a stored schedule entry into a FullCalendar event (recurring or one-off)
+function toCalendarEvent(entry) {
+  const base = {
+    id: entry._id,
+    title: entry.title || "Class",
+    extendedProps: { entry },
+  };
+  if (entry.daysOfWeek && entry.daysOfWeek.length > 0) {
+    return {
+      ...base,
+      daysOfWeek: entry.daysOfWeek,
+      ...(entry.startTime ? { startTime: entry.startTime } : {}),
+      ...(entry.endTime ? { endTime: entry.endTime } : {}),
+    };
+  }
+  if (!entry.start) return null;
+  const allDay = /^\d{4}-\d{2}-\d{2}$/.test(entry.start);
+  return { ...base, start: entry.start, ...(entry.end ? { end: entry.end } : {}), allDay };
+}
 
 export default function Callender() {
-  const [weekendsVisible, setWeekendsVisible] = useState(true);
-  const [currentEvents, setCurrentEvents] = useState([]);
+  const { enqueueSnackbar } = useSnackbar();
+  const isMobile = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  const { data: schedule, error, reload } = useApiData("/api/schedule");
+  const { data: trainers } = useApiData("/api/trainers");
+  const { data: sports } = useApiData("/api/sportTypes");
+  const [dialog, setDialog] = useState({ open: false, date: null });
+  const [selected, setSelected] = useState(null); // schedule entry clicked
 
-  const eventGuid = 0;
-  const todayStr = new Date().toISOString().replace(/T.*$/, ""); // YYYY-MM-DD of today
+  const events = useMemo(() => schedule.map(toCalendarEvent).filter(Boolean), [schedule]);
 
-  const [events, setEvents] = useState([]);
-  const [open, setOpen] = useState(false);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(async () => {
-   await Axios.get(`${process.env.REACT_APP_API_URL}/api/schedule/`).then((response) => {
-      setEvents(
-        response.data?.map((object) => {
-          if (object.daysOfWeek.length === 0) {
-            delete object.daysOfWeek;
-          }
-          return object;
-        })
-      );
-      // console.log(events);
-    });
-  }, [open]);
-
-  const createEventId = () => String(eventGuid + 1);
-
-  const INITIAL_EVENTS = [
-    {
-      id: createEventId(),
-      title: "Seance Taekwondo Cadet (Coach Ali Mezouary)",
-      daysOfWeek: [0, 4],
-      start: todayStr,
-      startTime: "10:00:00",
-      endTime: "12:00:00",
-    },
-    {
-      id: createEventId(),
-      title: "Timed event",
-      start: `${todayStr}T12:00:00`,
-      end: `${todayStr}T14:00:00`,
-    },
-  ];
-
-  const renderSidebar = () => {
-    <div className="demo-app-sidebar">
-      <div className="demo-app-sidebar-section">
-        <h2>Instructions</h2>
-        <ul>
-          <li>Select dates and you will be prompted to create a new event</li>
-          <li>Drag, drop, and resize events</li>
-          <li>Click an event to delete it</li>
-        </ul>
-      </div>
-      <div className="demo-app-sidebar-section">
-        <h2>All Events ({currentEvents.length})</h2>
-        <ul>{currentEvents.map(renderSidebarEvent)}</ul>
-      </div>
-    </div>;
-  };
-
-  const handleDateSelect = (selectInfo) => {
-    setOpen(!open);
-    // // dialog and
-    // const title = prompt("Please enter a new title for your event");
-    // const calendarApi = selectInfo.view.calendar;
-
-    // calendarApi.unselect(); // clear date selection
-
-    // if (title) {
-    //   calendarApi.addEvent({
-    //     id: createEventId(),
-    //     title,
-    //     start: selectInfo.startStr,
-    //     end: selectInfo.endStr,
-    //     allDay: selectInfo.allDay,
-    //   });
-    // }
-  };
-
-  const handleEventClick = (clickInfo) => {
-    if (
-      window.confirm(
-        `Are you sure you want to delete the event '${clickInfo.event.title}'`
-      )
-    ) {
-      clickInfo.event.remove();
-    }
-  };
-
-  const handleEvents = (events) => {
-    setCurrentEvents(events);
-  };
-
-  const renderEventContent = (eventInfo) => {
-    <>
-      <b>{eventInfo.timeText}</b>
-      <i>{eventInfo.event.title}</i>
-    </>;
-  };
-
-  const renderSidebarEvent = (event) => {
-    <li key={event.id}>
-      <b>
-        {formatDate(event.start, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        })}
-      </b>
-      <i>{event.title}</i>
-    </li>;
+  const describe = (entry) => {
+    const parts = [];
+    if (entry.sportType?.name) parts.push(entry.sportType.name);
+    if (entry.trainer) parts.push(`with ${fullName(entry.trainer)}`);
+    if (entry.daysOfWeek?.length) parts.push("(repeats weekly)");
+    return parts.join(" ");
   };
 
   return (
-    <Page title="Schedule | My Gym">
-      <Container>
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          mb={5}
-        >
-          <Typography variant="h4" gutterBottom>
-            Schedule
-          </Typography>
-        </Stack>
-        <div className="demo-app-main">
-          <FullCalendar
-            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-            headerToolbar={{
-              left: "prev,next today",
-              center: "title",
-              right: "dayGridMonth,timeGridWeek,timeGridDay",
-            }}
-            initialView="dayGridMonth"
-            editable={false}
-            selectable
-            selectMirror
-            dayMaxEvents
-            weekends={weekendsVisible}
-            events={events} // alternatively, use the `events` setting to fetch from a feed
-            select={handleDateSelect}
-            eventContent={renderEventContent} // custom render function
-            eventClick={handleEventClick}
-            eventsSet={handleEvents} // called after events are initialized/added/changed/removed
-            /* you can update a remote database when these fire:
-            eventAdd={function(){}}
-            eventChange={function(){}}
-            eventRemove={function(){}}
-            */
-          />
-          <NewSchedule isOpen={open} toggle={handleDateSelect} />
-        </div>
+    <Page title="Calendar | Pocket Gym">
+      <Container maxWidth="xl">
+        <PageHeader
+          title="Calendar"
+          subtitle="Classes and sessions. Click a day to add one, click a class to remove it."
+          actions={
+            <Button
+              variant="contained"
+              startIcon={<Iconify icon="eva:plus-fill" />}
+              onClick={() => setDialog({ open: true, date: null })}
+            >
+              New class
+            </Button>
+          }
+        />
+        {error && (
+          <Alert severity="error" sx={{ mb: 3 }}>
+            {error}
+          </Alert>
+        )}
+        <Card sx={{ p: { xs: 1.5, md: 3 } }}>
+          <CalendarStyle>
+            <FullCalendar
+              plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+              headerToolbar={
+                isMobile
+                  ? { left: "prev,next", center: "title", right: "today" }
+                  : { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" }
+              }
+              initialView={isMobile ? "timeGridDay" : "dayGridMonth"}
+              buttonText={{ today: "Today", month: "Month", week: "Week", day: "Day" }}
+              height="auto"
+              editable={false}
+              selectable
+              dayMaxEvents
+              events={events}
+              eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+              select={(info) => {
+                info.view.calendar.unselect();
+                setDialog({ open: true, date: info.start });
+              }}
+              eventClick={(info) => setSelected(info.event.extendedProps.entry)}
+            />
+          </CalendarStyle>
+        </Card>
       </Container>
+
+      <ScheduleDialog
+        open={dialog.open}
+        date={dialog.date}
+        trainers={trainers}
+        sports={sports}
+        onClose={() => setDialog({ ...dialog, open: false })}
+        onSaved={(message) => {
+          setDialog({ ...dialog, open: false });
+          enqueueSnackbar(message, { variant: "success" });
+          reload();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(selected)}
+        title={selected ? `Remove "${selected.title}"?` : ""}
+        message={selected && `${describe(selected) || "This class"} will be removed from the calendar.`}
+        confirmLabel="Remove class"
+        onConfirm={async () => {
+          await Axios.delete(api(`/api/schedule/${selected._id}`));
+          enqueueSnackbar("Class removed", { variant: "success" });
+          reload();
+        }}
+        onClose={() => setSelected(null)}
+      />
     </Page>
   );
 }

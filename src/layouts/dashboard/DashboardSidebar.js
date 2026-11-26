@@ -1,27 +1,16 @@
 import PropTypes from "prop-types";
-import { useState, useEffect, useContext } from "react";
+import { useEffect } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
-import Axios from "axios";
 // material
 import { styled } from "@mui/material/styles";
-import {
-  Box,
-  Link,
-  Button,
-  Drawer,
-  Typography,
-  Avatar,
-  Stack,
-} from "@mui/material";
-// mocks_
-import Account from "../../_mocks_/account";
+import { Box, Link, Drawer, Typography, Avatar } from "@mui/material";
 // hooks
 import useResponsive from "../../hooks/useResponsive";
 // components
 import Logo from "../../components/Logo";
 import Scrollbar from "../../components/Scrollbar";
 import NavSection from "../../components/NavSection";
-//
+import { getStoredUser, initials, isAdmin } from "../../utils/api";
 
 // ----------------------------------------------------------------------
 
@@ -31,6 +20,9 @@ const RootStyle = styled("div")(({ theme }) => ({
   [theme.breakpoints.up("lg")]: {
     flexShrink: 0,
     width: DRAWER_WIDTH,
+    // the in-flow column behind the fixed drawer: keeps the white sidebar full height on long pages
+    backgroundColor: theme.palette.background.paper,
+    borderRight: `1px solid ${theme.palette.grey[500_24]}`,
   },
 }));
 
@@ -39,7 +31,8 @@ const AccountStyle = styled("div")(({ theme }) => ({
   alignItems: "center",
   padding: theme.spacing(2, 2.5),
   borderRadius: Number(theme.shape.borderRadius) * 1.5,
-  backgroundColor: theme.palette.grey[500_12],
+  backgroundColor: theme.palette.background.neutral,
+  border: `1px solid ${theme.palette.grey[500_16]}`,
 }));
 
 // ----------------------------------------------------------------------
@@ -51,25 +44,11 @@ DashboardSidebar.propTypes = {
 
 export default function DashboardSidebar({ isOpenSidebar, onCloseSidebar }) {
   const { pathname } = useLocation();
-
   const isDesktop = useResponsive("up", "lg");
-
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const photoURL = "/static/mock-images/avatars/avatar_default.jpg";
-
-  Axios.defaults.withCredentials = true;
+  const user = getStoredUser() || {};
 
   useEffect(() => {
-    const user = JSON.parse(localStorage.getItem("user"));
-    setUsername(user.username);
-    setEmail(user.email);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (isOpenSidebar) {
-      onCloseSidebar();
-    }
+    if (isOpenSidebar) onCloseSidebar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -77,27 +56,23 @@ export default function DashboardSidebar({ isOpenSidebar, onCloseSidebar }) {
     <Scrollbar
       sx={{
         height: 1,
-        "& .simplebar-content": {
-          height: 1,
-          display: "flex",
-          flexDirection: "column",
-        },
+        "& .simplebar-content": { height: 1, display: "flex", flexDirection: "column" },
       }}
     >
       <Box sx={{ px: 2.5, py: 3, display: "inline-flex" }}>
-        <Logo />
+        <Logo sx={{ height: 56 }} />
       </Box>
 
-      <Box sx={{ mb: 5, mx: 2.5 }}>
-        <Link underline="none" component={RouterLink} to="#">
+      <Box sx={{ mb: 2, mx: 2.5 }}>
+        <Link underline="none" component={RouterLink} to="/dashboard/profil">
           <AccountStyle>
-            <Avatar src={photoURL} alt="photoURL" />
-            <Box sx={{ ml: 2 }}>
-              <Typography variant="subtitle2" sx={{ color: "text.primary" }}>
-                {username}
+            <Avatar sx={{ bgcolor: "primary.main", color: "common.white" }}>{initials(user.username)}</Avatar>
+            <Box sx={{ ml: 2, minWidth: 0 }}>
+              <Typography variant="subtitle2" sx={{ color: "text.primary" }} noWrap>
+                {user.username}
               </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                {email}
+              <Typography variant="body2" sx={{ color: "text.secondary" }} noWrap>
+                {isAdmin(user) ? "Administrator" : "Receptionist"}
               </Typography>
             </Box>
           </AccountStyle>
@@ -106,20 +81,14 @@ export default function DashboardSidebar({ isOpenSidebar, onCloseSidebar }) {
 
       <NavSection />
 
-      <Box sx={{ flexGrow: 1 }} />
+      <Box sx={{ flexGrow: 1, minHeight: 24 }} />
     </Scrollbar>
   );
 
   return (
     <RootStyle>
       {!isDesktop && (
-        <Drawer
-          open={isOpenSidebar}
-          onClose={onCloseSidebar}
-          PaperProps={{
-            sx: { width: DRAWER_WIDTH },
-          }}
-        >
+        <Drawer open={isOpenSidebar} onClose={onCloseSidebar} PaperProps={{ sx: { width: DRAWER_WIDTH } }}>
           {renderContent}
         </Drawer>
       )}
@@ -129,11 +98,7 @@ export default function DashboardSidebar({ isOpenSidebar, onCloseSidebar }) {
           open
           variant="persistent"
           PaperProps={{
-            sx: {
-              width: DRAWER_WIDTH,
-              bgcolor: "background.default",
-              borderRightStyle: "dashed",
-            },
+            sx: { width: DRAWER_WIDTH, bgcolor: "background.paper", borderRight: (theme) => `1px solid ${theme.palette.grey[500_24]}` },
           }}
         >
           {renderContent}

@@ -1,5 +1,6 @@
 import { merge } from 'lodash';
 import Card from './Card';
+import Table from './Table';
 import Lists from './Lists';
 import Paper from './Paper';
 import Input from './Input';
@@ -15,6 +16,7 @@ import Autocomplete from './Autocomplete';
 export default function ComponentsOverrides(theme) {
   return merge(
     Card(theme),
+    Table(theme),
     Lists(theme),
     Paper(theme),
     Input(theme),

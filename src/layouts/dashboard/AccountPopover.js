@@ -1,41 +1,19 @@
 import { useRef, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
-
 // material
 import { alpha } from "@mui/material/styles";
-import {
-  Button,
-  Box,
-  Divider,
-  MenuItem,
-  Typography,
-  Avatar,
-  IconButton,
-} from "@mui/material";
+import { Button, Box, Divider, MenuItem, Typography, Avatar, IconButton } from "@mui/material";
 // components
 import Iconify from "../../components/Iconify";
 import MenuPopover from "../../components/MenuPopover";
-//
-import account from "../../_mocks_/account";
+import { getStoredUser, initials, logout } from "../../utils/api";
 
 // ----------------------------------------------------------------------
 
 const MENU_OPTIONS = [
-  {
-    label: "Home",
-    icon: "eva:home-fill",
-    linkTo: "/",
-  },
-  {
-    label: "Profile",
-    icon: "eva:person-fill",
-    linkTo: "/dashboard/profil",
-  },
-  {
-    label: "Settings",
-    icon: "eva:settings-2-fill",
-    linkTo: "/dashboard/settings",
-  },
+  { label: "Dashboard", icon: "eva:home-fill", linkTo: "/dashboard/app" },
+  { label: "Profile", icon: "eva:person-fill", linkTo: "/dashboard/profil" },
+  { label: "Settings", icon: "eva:settings-2-fill", linkTo: "/dashboard/settings" },
 ];
 
 // ----------------------------------------------------------------------
@@ -44,16 +22,10 @@ export default function AccountPopover() {
   const anchorRef = useRef(null);
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-
-  const handleOpen = () => {
-    setOpen(true);
-  };
-  const handleClose = () => {
-    setOpen(false);
-  };
+  const user = getStoredUser() || {};
 
   const handleLogout = () => {
-    localStorage.clear();
+    logout();
     navigate("/login", { replace: true });
   };
 
@@ -61,7 +33,8 @@ export default function AccountPopover() {
     <>
       <IconButton
         ref={anchorRef}
-        onClick={handleOpen}
+        onClick={() => setOpen(true)}
+        aria-label="Account menu"
         sx={{
           padding: 0,
           width: 44,
@@ -79,21 +52,16 @@ export default function AccountPopover() {
           }),
         }}
       >
-        <Avatar src={account.photoURL} alt="photoURL" />
+        <Avatar sx={{ bgcolor: "primary.main", color: "common.white" }}>{initials(user.username)}</Avatar>
       </IconButton>
 
-      <MenuPopover
-        open={open}
-        onClose={handleClose}
-        anchorEl={anchorRef.current}
-        sx={{ width: 220 }}
-      >
+      <MenuPopover open={open} onClose={() => setOpen(false)} anchorEl={anchorRef.current} sx={{ width: 240 }}>
         <Box sx={{ my: 1.5, px: 2.5 }}>
           <Typography variant="subtitle1" noWrap>
-            {account.displayName}
+            {user.username}
           </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }} noWrap>
-            {account.email}
+            {user.email}
           </Typography>
         </Box>
 
@@ -104,30 +72,17 @@ export default function AccountPopover() {
             key={option.label}
             to={option.linkTo}
             component={RouterLink}
-            onClick={handleClose}
+            onClick={() => setOpen(false)}
             sx={{ typography: "body2", py: 1, px: 2.5 }}
           >
-            <Iconify
-              icon={option.icon}
-              sx={{
-                mr: 2,
-                width: 24,
-                height: 24,
-              }}
-            />
-
+            <Iconify icon={option.icon} sx={{ mr: 2, width: 24, height: 24 }} />
             {option.label}
           </MenuItem>
         ))}
 
         <Box sx={{ p: 2, pt: 1.5 }}>
-          <Button
-            fullWidth
-            color="inherit"
-            variant="outlined"
-            onClick={handleLogout}
-          >
-            Logout
+          <Button fullWidth color="inherit" variant="outlined" onClick={handleLogout}>
+            Log out
           </Button>
         </Box>
       </MenuPopover>

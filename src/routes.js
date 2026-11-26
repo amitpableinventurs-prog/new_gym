@@ -1,13 +1,11 @@
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 // layouts
 import DashboardLayout from "./layouts/dashboard";
-import LogoOnlyLayout from "./layouts/LogoOnlyLayout";
-//
+// pages
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import DashboardApp from "./pages/DashboardApp";
 import Products from "./pages/Products";
-import Blog from "./pages/Blog";
 import Members from "./pages/Members";
 import NotFound from "./pages/Page404";
 import Callender from "./pages/Callender";
@@ -16,41 +14,44 @@ import Trainers from "./pages/Trainers";
 import Payment from "./pages/Payement";
 import Settings from "./pages/Settings";
 import Profil from "./pages/Profil";
-import RegiterReception from "./pages/RegisterReception";
-
+import Staff from "./pages/RegisterReception";
+import Attendance from "./pages/Attendance";
+import { isAdmin } from "./utils/api";
 
 // ----------------------------------------------------------------------
 
-export default function Router(isAuth) {
+// user: the logged-in user from localStorage, or null
+export default function Router(user) {
+  const loggedIn = Boolean(user);
   return [
     {
       path: "/dashboard",
-      element: isAuth !== null ? <DashboardLayout /> : <Navigate to="/login" />,
+      element: loggedIn ? <DashboardLayout /> : <Navigate to="/login" replace />,
       children: [
+        { path: "", element: <Navigate to="/dashboard/app" replace /> },
         { path: "app", element: <DashboardApp /> },
+        { path: "attendance", element: <Attendance /> },
         { path: "members", element: <Members /> },
-        { path: "products", element: <Products /> },
-        { path: "blog", element: <Blog /> },
-        { path: "callender", element: <Callender /> },
-        { path: "sportType", element: <SportTypes /> },
         { path: "trainers", element: <Trainers /> },
+        { path: "sportType", element: <SportTypes /> },
         { path: "payment", element: <Payment /> },
+        { path: "callender", element: <Callender /> },
+        { path: "products", element: <Products /> },
+        { path: "staff", element: isAdmin(user) ? <Staff /> : <Navigate to="/dashboard/app" replace /> },
         { path: "profil", element: <Profil /> },
-        { path: "settings", element: <Settings /> }      
+        { path: "settings", element: <Settings /> },
+        { path: "*", element: <NotFound /> },
       ],
     },
     {
       path: "/",
-      element:
-        isAuth === null ? <LogoOnlyLayout /> : <Navigate to="/dashboard/app" />,
+      element: loggedIn ? <Navigate to="/dashboard/app" replace /> : <Outlet />,
       children: [
-        { path: "/", element: <Navigate to="/login" /> },
+        { path: "", element: <Navigate to="/login" replace /> },
         { path: "login", element: <Login /> },
         { path: "register", element: <Register /> },
-        { path: "calendar", element: <NotFound /> },
-        { path: "*", element: <Navigate to="/404" /> },
       ],
     },
-    { path: "*", element: <Navigate to="/404" replace /> },
+    { path: "*", element: loggedIn ? <Navigate to="/dashboard/404" replace /> : <NotFound /> },
   ];
 }

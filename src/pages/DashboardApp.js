@@ -1,76 +1,99 @@
-// material
-import { useState, useEffect } from "react";
-import Axios from "axios";
-import { Box, Grid, Container, Typography } from "@mui/material";
-// components
+import { Alert, Container, Grid } from "@mui/material";
 import Page from "../components/Page";
+import PageHeader from "../components/PageHeader";
+import useApiData from "../hooks/useApiData";
+import { getStoredUser } from "../utils/api";
+import { fNumber } from "../utils/formatNumber";
 import {
-  AppTasks,
-  AppNewUsers, // total trainers
-  AppBugReports, // total income
-  AppItemOrders, // unpaid credit members
-  AppNewsUpdate,
-  AppWeeklySales, // monthly members
-  AppOrderTimeline,
-  AppCurrentVisits, // sports per income
-  AppWebsiteVisits, // monthly subscribers
-  AppTrafficBySite,
-  AppCurrentSubject,
-  AppConversionRates,
-} from "../sections/@dashboard/app";
+  StatCard,
+  AttendanceTrendChart,
+  NewMembersChart,
+  IncomeBySportChart,
+  MembersBySportChart,
+  NotificationsCard,
+  TodayClassesCard,
+} from "../sections/dashboard/DashboardWidgets";
 
-// ----------------------------------------------------------------------
+const greeting = () => {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+};
 
 export default function DashboardApp() {
-  const [data, setData] = useState([]);
-
-  useEffect(() => {
-    Axios.get(`${process.env.REACT_APP_API_URL}/api/dashboard`).then((response) => {
-      setData(response.data);
-      // console.log(response.data.table);
-    });
-  }, []);
+  const { data, loading, error } = useApiData("/api/dashboard", {});
+  const user = getStoredUser();
 
   return (
-    <Page title="Dashboard | My Gym">
+    <Page title="Dashboard | Pocket Gym">
       <Container maxWidth="xl">
-        <Box sx={{ pb: 5 }}>
-          <Typography variant="h4">Hi, Welcome back</Typography>
-        </Box>
+        <PageHeader title={`${greeting()}, ${user?.username || "there"}`} subtitle="Here's what's happening at the gym." />
+        {error && (
+          <Alert severity="error" sx={{ mb: 3 }}>
+            {error}
+          </Alert>
+        )}
         <Grid container spacing={3}>
-          <Grid item xs={12} sm={6} md={3}>
-            <AppWeeklySales data={data.membersCount} />
+          <Grid item xs={12} sm={6} lg={3}>
+            <StatCard
+              loading={loading}
+              icon="eva:people-fill"
+              label="Members"
+              value={fNumber(data.membersCount || 0)}
+              caption={`+${data.membersPerMonth || 0} in the last 30 days`}
+            />
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <AppNewUsers data={data.trainersCount} />
+          <Grid item xs={12} sm={6} lg={3}>
+            <StatCard
+              loading={loading}
+              color="info"
+              icon="eva:person-done-fill"
+              label="Checked in today"
+              value={fNumber(data.checkedInToday || 0)}
+              caption={`${data.inGymNow || 0} in the gym right now`}
+            />
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <AppBugReports data={data.unpaidCount} />
+          <Grid item xs={12} sm={6} lg={3}>
+            <StatCard
+              loading={loading}
+              color="warning"
+              icon="eva:alert-triangle-fill"
+              label="Unpaid credit"
+              value={fNumber(data.unpaidCount || 0)}
+              caption="Payments with money owed"
+            />
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <AppItemOrders data={data.totalIncome} />
+          <Grid item xs={12} sm={6} lg={3}>
+            <StatCard
+              loading={loading}
+              color="success"
+              icon="eva:trending-up-fill"
+              label="Total income"
+              value={`${fNumber(data.totalIncome || 0)} DHS`}
+            />
           </Grid>
 
-          <Grid item xs={12} md={6} lg={8}>
-            <AppWebsiteVisits data={data.table} />
+          <Grid item xs={12} md={8}>
+            <NewMembersChart data={data.table} year={data.year} />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <IncomeBySportChart data={data.sportTypesByIncome} />
           </Grid>
 
-          <Grid item xs={12} md={6} lg={4}>
-            <AppCurrentVisits data={data.sportTypesByIncome} />
+          <Grid item xs={12} md={8}>
+            <AttendanceTrendChart data={data.attendanceTrend} />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <TodayClassesCard data={data.todaySchedule} />
           </Grid>
 
-          <Grid item xs={12}>
-            <AppConversionRates data={data.sportsByMembers} />
+          <Grid item xs={12} md={6}>
+            <NotificationsCard data={data.notifications} />
           </Grid>
-
-          <Grid item xs={12} md={6} lg={8}>
-            <AppNewsUpdate data={data.notifications} />
+          <Grid item xs={12} md={6}>
+            <MembersBySportChart data={data.sportsByMembers} />
           </Grid>
-
-          <Grid item xs={12} md={6} lg={4}>
-            <AppOrderTimeline data={data.todaySchedule} />
-          </Grid>
-
         </Grid>
       </Container>
     </Page>

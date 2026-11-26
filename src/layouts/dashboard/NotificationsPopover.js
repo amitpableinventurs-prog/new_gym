@@ -1,230 +1,98 @@
-import { faker } from "@faker-js/faker";
 import PropTypes from "prop-types";
-import { noCase } from "change-case";
-import { useRef, useState, useEffect } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Axios from "axios";
-import { set, sub, formatDistanceToNow, compareAsc } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 // material
 import { alpha } from "@mui/material/styles";
 import {
   Box,
   List,
   Badge,
-  Button,
   Avatar,
   Tooltip,
   Divider,
   IconButton,
   Typography,
   ListItemText,
-  ListSubheader,
   ListItemAvatar,
-  ListItemButton,
+  ListItem,
 } from "@mui/material";
-// utils
-import { mockImgAvatar } from "../../utils/mockImages";
 // components
 import Iconify from "../../components/Iconify";
 import Scrollbar from "../../components/Scrollbar";
 import MenuPopover from "../../components/MenuPopover";
+import EmptyState from "../../components/EmptyState";
+import { api } from "../../utils/api";
 
 // ----------------------------------------------------------------------
-
-
-
-function renderContent(notification) {
-  const title = (
-    <Typography variant="subtitle2">
-      {notification.title}
-      <Typography
-        component="span"
-        variant="body2"
-        sx={{ color: "text.secondary" }}
-      >
-        &nbsp; {noCase(notification.description)}
-      </Typography>
-    </Typography>
-  );
-
-  if (notification.type === "order_placed") {
-    return {
-      avatar: (
-        <img
-          alt={notification.title}
-          src="/static/icons/ic_notification_package.svg"
-        />
-      ),
-      title,
-    };
-  }
-  if (notification.type === "order_shipped") {
-    return {
-      avatar: (
-        <img
-          alt={notification.title}
-          src="/static/icons/ic_notification_shipping.svg"
-        />
-      ),
-      title,
-    };
-  }
-  if (notification.type === "mail") {
-    return {
-      avatar: (
-        <img
-          alt={notification.title}
-          src="/static/icons/ic_notification_mail.svg"
-        />
-      ),
-      title,
-    };
-  }
-  if (notification.type === "chat_message") {
-    return {
-      avatar: (
-        <img
-          alt={notification.title}
-          src="/static/icons/ic_notification_chat.svg"
-        />
-      ),
-      title,
-    };
-  }
-  return {
-    avatar: <img alt={notification.title} src={notification.avatar} />,
-    title,
-  };
-}
 
 NotificationItem.propTypes = {
   notification: PropTypes.object.isRequired,
 };
 
-function NotificationItem({ notification }) {
-  const { avatar, title } = renderContent(notification);
-
+export function NotificationItem({ notification }) {
+  const credit = notification.type === "payment_endedwith_credit";
   return (
-    <ListItemButton
-      to="#"
-      disableGutters
-      component={RouterLink}
+    <ListItem
       sx={{
         py: 1.5,
         px: 2.5,
-        mt: "1px",
-        ...(notification.isUnRead && {
-          bgcolor: "action.selected",
-        }),
+        ...(notification.isUnRead && { bgcolor: "action.selected" }),
       }}
     >
       <ListItemAvatar>
-        <Avatar sx={{ bgcolor: "background.neutral" }}>{avatar}</Avatar>
+        <Avatar sx={{ bgcolor: credit ? "warning.lighter" : "info.lighter", color: credit ? "warning.dark" : "info.dark" }}>
+          <Iconify icon={credit ? "eva:alert-triangle-fill" : "eva:refresh-fill"} width={22} height={22} />
+        </Avatar>
       </ListItemAvatar>
       <ListItemText
-        primary={title}
-        secondary={
-          <Typography
-            variant="caption"
-            sx={{
-              mt: 0.5,
-              display: "flex",
-              alignItems: "center",
-              color: "text.disabled",
-            }}
-          >
-            <Iconify
-              icon="eva:clock-fill"
-              sx={{ mr: 0.5, width: 16, height: 16 }}
-            />
-            {formatDistanceToNow(new Date(notification.createdAt))}
+        primary={
+          <Typography variant="subtitle2">
+            {notification.title}
+            <Typography component="span" variant="body2" sx={{ color: "text.secondary" }}>
+              &nbsp;{notification.description}
+            </Typography>
           </Typography>
         }
+        secondary={
+          notification.createdAt && (
+            <Typography
+              variant="caption"
+              sx={{ mt: 0.5, display: "flex", alignItems: "center", color: "text.disabled" }}
+            >
+              <Iconify icon="eva:clock-fill" sx={{ mr: 0.5, width: 16, height: 16 }} />
+              {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+            </Typography>
+          )
+        }
       />
-    </ListItemButton>
+    </ListItem>
   );
 }
+
+// ----------------------------------------------------------------------
 
 export default function NotificationsPopover() {
   const anchorRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
+  // The server turns expired memberships into notifications when they are fetched
+  const load = useCallback(() => {
+    Axios.get(api("/api/notifications"))
+      .then((response) => setNotifications(response.data))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
-    Axios.get(`${process.env.REACT_APP_API_URL}/api/notifications`).then((response) => {
-      setNotifications(response.data.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-    });
-  }, [open]);
+    load();
+  }, [load]);
 
-  const handleNotifications = () => {
-    Axios.get(`${process.env.REACT_APP_API_URL}/api/payment`).then((response) => {
-      response.data.forEach((item) => {
-        const { member, date, months, credit } = item;
-        const d = new Date(date); // we convert the date string to date type
-        const today = new Date(Date.now()); // today's date
-        const expiredDate = new Date(d.setMonth(d.getMonth() + months));
-        if (compareAsc(today, expiredDate) !== -1) {
-          const idFound = notifications.some(el => el.member === member._id);
-          // console.log(idFound)
-          if(!idFound){
-            Axios.post(`${process.env.REACT_APP_API_URL}/api/notifications`,
-              {
-                title: `${member.firstName} ${member.lastName}`,
-                description:
-                  credit > 0
-                    ? `still has ${credit} DHS to pay`
-                    : "membership has ended",
-                avatar: credit > 0
-                ? "/static/icons/ic_notification_credit.png"
-                : "/static/icons/ic_notification_renew.png",
-                member: member._id,
-                type: `payment_ended${credit > 0 ? `with_credit` : ""}`,
-                createdAt: today,
-                isUnRead: true,
-              }
-            );
-          }
-          
-          // setNotifications([
-          //   ...notifications,
-          //   {
-          //     title: `${member.firstName} ${member.lastName} ${
-          //       credit > 0 ? `need to pay` : `noneed`
-          //     } should pay for the next month!!`,
-          //     description: "Hello World",
-          //   },
-          // ]);
-          // if (credit > 0) {
-          //   console.log(`You need to pay ${credit} DHS`);
-          // }
-        } else {
-          // console.log(formatDistanceToNow(expiredDate, {addSuffix: true}));
-        }
-      });
-      console.log(notifications);
-    });
-  };
+  const totalUnRead = notifications.filter((item) => item.isUnRead).length;
 
-  const totalUnRead = notifications.filter(
-    (item) => item.isUnRead === true
-  ).length;
-
-  const handleOpen = () => {
-    handleNotifications();
-    setOpen(true);
-  };
-
-  const handleClose = () => {
-    setOpen(false);
-  };
-
-  const handleMarkAllAsRead = () => {
-    setNotifications(
-      notifications.map((notification) => ({
-        ...notification,
-        isUnRead: false,
-      }))
-    );
+  const handleMarkAllAsRead = async () => {
+    await Axios.patch(api("/api/notifications/read"));
+    setNotifications(notifications.map((n) => ({ ...n, isUnRead: false })));
   };
 
   return (
@@ -232,15 +100,15 @@ export default function NotificationsPopover() {
       <IconButton
         ref={anchorRef}
         size="large"
+        aria-label={`Notifications (${totalUnRead} unread)`}
         color={open ? "primary" : "default"}
-        onClick={handleOpen}
+        onClick={() => {
+          load();
+          setOpen(true);
+        }}
         sx={{
           ...(open && {
-            bgcolor: (theme) =>
-              alpha(
-                theme.palette.primary.main,
-                theme.palette.action.focusOpacity
-              ),
+            bgcolor: (theme) => alpha(theme.palette.primary.main, theme.palette.action.focusOpacity),
           }),
         }}
       >
@@ -249,23 +117,17 @@ export default function NotificationsPopover() {
         </Badge>
       </IconButton>
 
-      <MenuPopover
-        open={open}
-        onClose={handleClose}
-        anchorEl={anchorRef.current}
-        sx={{ width: 360 }}
-      >
+      <MenuPopover open={open} onClose={() => setOpen(false)} anchorEl={anchorRef.current} sx={{ width: 380, maxWidth: "calc(100vw - 24px)" }}>
         <Box sx={{ display: "flex", alignItems: "center", py: 2, px: 2.5 }}>
           <Box sx={{ flexGrow: 1 }}>
             <Typography variant="subtitle1">Notifications</Typography>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              You have {totalUnRead} unread messages
+              {totalUnRead > 0 ? `You have ${totalUnRead} unread` : "You're all caught up"}
             </Typography>
           </Box>
-
           {totalUnRead > 0 && (
-            <Tooltip title=" Mark all as read">
-              <IconButton color="primary" onClick={handleMarkAllAsRead}>
+            <Tooltip title="Mark all as read">
+              <IconButton color="primary" onClick={handleMarkAllAsRead} aria-label="Mark all as read">
                 <Iconify icon="eva:done-all-fill" width={20} height={20} />
               </IconButton>
             </Tooltip>
@@ -274,53 +136,22 @@ export default function NotificationsPopover() {
 
         <Divider />
 
-        <Scrollbar sx={{ height: { xs: 340, sm: "auto" } }}>
-          <List
-            disablePadding
-            subheader={
-              <ListSubheader
-                disableSticky
-                sx={{ py: 1, px: 2.5, typography: "overline" }}
-              >
-                New
-              </ListSubheader>
-            }
-          >
-            {notifications.slice(0, 2).map((notification) => (
-              <NotificationItem
-                key={notification._id}
-                notification={notification}
-              />
-            ))}
-          </List>
-
-          <List
-            disablePadding
-            subheader={
-              <ListSubheader
-                disableSticky
-                sx={{ py: 1, px: 2.5, typography: "overline" }}
-              >
-                Before that
-              </ListSubheader>
-            }
-          >
-            {notifications.slice(2, 5).map((notification) => (
-              <NotificationItem
-                key={notification.id}
-                notification={notification}
-              />
-            ))}
-          </List>
-        </Scrollbar>
-
-        <Divider />
-
-        <Box sx={{ p: 1 }}>
-          <Button fullWidth disableRipple component={RouterLink} to="#">
-            View All
-          </Button>
-        </Box>
+        {notifications.length === 0 ? (
+          <EmptyState
+            compact
+            icon="eva:bell-off-outline"
+            title="No notifications"
+            description="You'll see expired memberships and unpaid credit here."
+          />
+        ) : (
+          <Scrollbar sx={{ maxHeight: 420 }}>
+            <List disablePadding>
+              {notifications.map((notification) => (
+                <NotificationItem key={notification._id} notification={notification} />
+              ))}
+            </List>
+          </Scrollbar>
+        )}
       </MenuPopover>
     </>
   );
