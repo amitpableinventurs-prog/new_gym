@@ -1,23 +1,17 @@
-const express = require('express')
+const express = require("express");
 
-const sportTypeController = require('./../controllers/sportTypes.controller')
-
+const sportTypeController = require("./../controllers/sportTypes.controller");
 
 const router = express.Router();
 
-router.route('/')
-.post(sportTypeController.addSportType)
-.get(sportTypeController.getSportTypes)
+router
+  .route("/")
+  .post(sportTypeController.addSportType)
+  .get(sportTypeController.getSportTypes);
 
-
-
-// .get(memberController.getAllMembers)
-
-
-
-router.route('/:id')
-.delete(sportTypeController.deleteSportType)
-// .get(memberController.getMember)
-// .patch(memberController.updateMember)
+router
+  .route("/:id")
+  .patch(sportTypeController.updateSportType)
+  .delete(sportTypeController.deleteSportType);
 
 module.exports = router;

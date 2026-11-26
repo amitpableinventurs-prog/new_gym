@@ -27,7 +27,8 @@ const TrainerSchema = new mongoose.Schema({
     unique: true,
     validate: {
         validator: function(v) {
-            return /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/.test(v);
+            // any TLD length (.com, .info, .local, ...)
+            return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
         },
         message: "Please enter a valid email"
     },
@@ -57,10 +58,10 @@ const TrainerSchema = new mongoose.Schema({
   ]
 });
 
-TrainerSchema.pre('findByIdAndRemove', function(next) {
-  Schedule.deleteMany({trainer: this._id});
-  SportType.deleteMany({trainer: this._id});
-  next();
+// Runs for findByIdAndDelete: remove the trainer's scheduled classes
+TrainerSchema.post("findOneAndDelete", async function (doc) {
+  if (!doc) return;
+  await Schedule.deleteMany({ trainer: doc._id });
 });
 
 const Trainer = mongoose.model('trainer', TrainerSchema);

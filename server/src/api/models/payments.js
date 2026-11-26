@@ -1,6 +1,4 @@
 const mongoose = require("mongoose");
-const Notifications = require("./notifications");
-
 
 const paymentSchema = new mongoose.Schema({
   amount: {
@@ -23,11 +21,6 @@ const paymentSchema = new mongoose.Schema({
   date: {
     type: Date,
   },
-});
-
-paymentSchema.pre('findByIdAndRemove', function(next) {
-  Notifications.deleteMany({payment: this._id});
-  next();
 });
 
 const Payment = mongoose.model("payment", paymentSchema);

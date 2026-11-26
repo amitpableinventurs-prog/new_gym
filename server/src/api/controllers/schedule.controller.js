@@ -1,23 +1,30 @@
-const Schedule = require("./../models/schedule")
+const Schedule = require("./../models/schedule");
+const sendError = require("./../utils/sendError");
 
-
-exports.addSchedule = async (req, res) => {  
-    try {
-        const event = await Schedule.create(req.body)
-        res.send("added")
-    }
-    catch(err) {
-        res.send(err)
-      }
-  };
+exports.addSchedule = async (req, res) => {
+  try {
+    const event = await Schedule.create(req.body);
+    res.status(201).send(event);
+  } catch (err) {
+    sendError(res, err);
+  }
+};
 
 exports.getSchedules = async (req, res) => {
-    try {
-        const events = await Schedule.find().populate('trainer').populate('sportType');
-        console.log(events)
+  try {
+    const events = await Schedule.find().populate("trainer").populate("sportType");
+    res.send(events);
+  } catch (err) {
+    sendError(res, err);
+  }
+};
 
-        res.send(events)
-    } catch(err){
-        console.log(err);
-    }
-}
+exports.deleteSchedule = async (req, res) => {
+  try {
+    const event = await Schedule.findByIdAndDelete(req.params.id);
+    if (!event) return res.status(404).send({ message: "Event not found" });
+    res.send({ message: "deleted" });
+  } catch (err) {
+    sendError(res, err);
+  }
+};

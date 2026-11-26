@@ -44,10 +44,13 @@ const MemberSchema = new mongoose.Schema({
   },
 });
 
-MemberSchema.pre("findByIdAndRemove", async function (next) {
-  await Payment.deleteMany({ member: this._id });
-  await Notifications.deleteMany({ member: this._id });
-  next();
+// Runs for findByIdAndDelete / findOneAndDelete: remove the member's payments and notifications
+MemberSchema.post("findOneAndDelete", async function (doc) {
+  if (!doc) return;
+  await Payment.deleteMany({ member: doc._id });
+  await Notifications.deleteMany({ member: doc._id });
+  // attendance.js requires nothing from here, so look the model up lazily
+  await mongoose.model("attendance").deleteMany({ member: doc._id });
 });
 
 const Member = mongoose.model("member", MemberSchema);

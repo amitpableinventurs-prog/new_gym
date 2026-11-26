@@ -1,7 +1,7 @@
-const { verifySignUp } = require("../middlewares");
+const { verifySignUp, authJwt } = require("../middlewares");
 const controller = require("../controllers/auth.controller");
 
-module.exports = function(app) {
+module.exports = function (app) {
   app.use((req, res, next) => {
     res.header(
       "Access-Control-Allow-Headers",
@@ -12,13 +12,15 @@ module.exports = function(app) {
   app.post(
     "/api/auth/signup",
     [
+      authJwt.firstUserOrAdmin,
       verifySignUp.checkDuplicateUsernameOrEmail,
-      verifySignUp.checkRolesExisted
+      verifySignUp.checkRolesExisted,
     ],
     controller.signup
   );
   app.post("/api/auth/signin", controller.signin);
-  app.post("/api/auth/changePassword", controller.changePassword);
+  app.post("/api/auth/changePassword", [authJwt.verifyToken], controller.changePassword);
 
-  app.get("/api/users", controller.getUsers)
+  app.get("/api/users", [authJwt.verifyToken, authJwt.isAdmin], controller.getUsers);
+  app.delete("/api/users/:id", [authJwt.verifyToken, authJwt.isAdmin], controller.deleteUser);
 };

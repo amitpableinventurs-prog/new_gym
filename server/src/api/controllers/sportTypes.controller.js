@@ -1,42 +1,51 @@
-const SportType = require("./../models/sportTypes")
-const Trainer = require("./../models/trainers")
+const SportType = require("./../models/sportTypes");
+const Trainer = require("./../models/trainers");
+const sendError = require("./../utils/sendError");
 
-
-exports.addSportType = async (req, res) => {  // req needs to have (trainerID, sportType)
-    try {
-        const sportType = await SportType.create(req.body)
-        await Trainer.findByIdAndUpdate(req.body.trainerid,
-            { $push: { sportTypes: sportType._id } },
-            { new: true, useFindAndModify: false });
-
-        const trainerinfo = await Trainer.findById(req.body.trainerid).populate("sportTypes")
-        // console.log(trainerinfo);
-        // console.log(sportType);
-        res.send("added")
-
-
+// body: { name, description, trainerid? }
+exports.addSportType = async (req, res) => {
+  try {
+    const sportType = await SportType.create(req.body);
+    if (req.body.trainerid) {
+      await Trainer.findByIdAndUpdate(req.body.trainerid, {
+        $addToSet: { sportTypes: sportType._id },
+      });
     }
-    catch(err) {
-        res.send(err)
-      }
-  };
+    res.status(201).send(sportType);
+  } catch (err) {
+    sendError(res, err);
+  }
+};
+
 exports.getSportTypes = async (req, res) => {
-    try {
-        const sport = await SportType.find();
+  try {
+    const sports = await SportType.find().sort({ name: 1 });
+    res.send(sports);
+  } catch (err) {
+    sendError(res, err);
+  }
+};
 
-        res.send(sport)
-    } catch(err){
-        console.log(err);
-    }
-}
+exports.updateSportType = async (req, res) => {
+  try {
+    const sport = await SportType.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+    if (!sport) return res.status(404).send({ message: "Sport type not found" });
+    res.send(sport);
+  } catch (err) {
+    sendError(res, err);
+  }
+};
 
 exports.deleteSportType = async (req, res) => {
-    const id = req.params.id;
-    try{
-      await SportType.findByIdAndRemove(id).exec();
-      res.send("deleted");
-    }
-    catch(err) {
-      res.send({error: err})
-    }
-}
+  try {
+    // payments, schedule entries and trainer links are cleaned up by the model hook
+    const sport = await SportType.findByIdAndDelete(req.params.id);
+    if (!sport) return res.status(404).send({ message: "Sport type not found" });
+    res.send({ message: "deleted" });
+  } catch (err) {
+    sendError(res, err);
+  }
+};

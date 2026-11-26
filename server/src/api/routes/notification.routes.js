@@ -9,4 +9,6 @@ router
   .post(notificationsController.addNotification)
   .get(notificationsController.getNotifications);
 
+router.route("/read").patch(notificationsController.markAllRead);
+
 module.exports = router;
