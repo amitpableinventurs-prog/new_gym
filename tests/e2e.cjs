@@ -91,6 +91,57 @@ async function goto(p) {
     await expectVisible(page.getByText(/Good (morning|afternoon|evening), admin/));
   });
 
+  // ---------------------------------------------------------------- sidebar toggle
+  const navWidth = () => page.locator(".MuiDrawer-paper").first().evaluate((el) => el.getBoundingClientRect().width);
+  const barWidth = () => page.locator("header.MuiAppBar-root").evaluate((el) => el.getBoundingClientRect().width);
+  await step("top bar shows where you are (breadcrumb)", async () => {
+    await goto("/dashboard/members");
+    const bar = page.locator("header.MuiAppBar-root");
+    await expectVisible(bar.getByText("Management", { exact: true }));
+    await expectVisible(bar.getByText("Members", { exact: true }));
+  });
+  await step("collapse toggle shrinks the sidebar to an icon rail and widens the page", async () => {
+    const wideBar = await barWidth();
+    if (Math.round(await navWidth()) !== 280) throw new Error("sidebar should start expanded");
+    await page.getByRole("button", { name: "Collapse menu" }).click();
+    await page.waitForTimeout(500);
+    const w = Math.round(await navWidth());
+    if (w !== 88) throw new Error("collapsed sidebar width " + w);
+    if ((await barWidth()) <= wideBar) throw new Error("top bar did not widen");
+    if (await page.getByText("Management", { exact: true }).locator("visible=true").count() > 1) throw new Error("group headings still shown");
+    await expectVisible(page.getByRole("button", { name: "Expand menu" }));
+  });
+  await step("collapsed rail icons still navigate and show tooltips", async () => {
+    const link = page.getByRole("link", { name: "Payments" });
+    await link.hover();
+    await expectVisible(page.getByRole("tooltip", { name: "Payments" }));
+    await link.click();
+    await page.waitForURL("**/dashboard/payment");
+  });
+  await step("collapsed state is remembered after reload", async () => {
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(400);
+    const w = Math.round(await navWidth());
+    if (w !== 88) throw new Error("after reload sidebar width " + w);
+  });
+  await step("expand toggle restores the full sidebar", async () => {
+    await page.getByRole("button", { name: "Expand menu" }).click();
+    await page.waitForTimeout(500);
+    const w = Math.round(await navWidth());
+    if (w !== 280) throw new Error("expanded sidebar width " + w);
+    await expectVisible(page.locator("nav").getByText("Staff accounts"));
+  });
+  await step("on a phone the toggle opens the menu drawer", async () => {
+    const phone = await context.newPage();
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.goto(APP + "/dashboard/members", { waitUntil: "networkidle" });
+    await phone.getByRole("button", { name: "Open menu" }).click();
+    await phone.getByRole("link", { name: "Attendance" }).waitFor({ state: "visible", timeout: 5000 });
+    await phone.getByRole("link", { name: "Attendance" }).click();
+    await phone.waitForURL("**/dashboard/attendance");
+    await phone.close();
+  });
+
   // ---------------------------------------------------------------- sport types
   const sport = `Boxing ${tag}`;
   await step("create a sport type with a picture", async () => {
@@ -358,7 +409,7 @@ async function goto(p) {
     await expectVisible(page.getByText(weekly));
     await expectVisible(page.getByText(once));
     await expectVisible(page.locator(".apexcharts-canvas").first());
-    const incomeText = await page.getByText(/DHS$/).first().textContent();
+    const incomeText = await page.locator(".MuiCard-root", { hasText: "Total income" }).locator("h4").first().textContent();
     if (!/[1-9]/.test(incomeText)) throw new Error(`income looks empty: ${incomeText}`);
   });
 

@@ -1,41 +1,14 @@
 import PropTypes from "prop-types";
-import { NavLink as RouterLink, matchPath, useLocation } from "react-router-dom";
+import { NavLink as RouterLink, useLocation } from "react-router-dom";
 // material
 import { alpha, styled } from "@mui/material/styles";
-import { Box, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader } from "@mui/material";
+import { Box, Divider, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Tooltip } from "@mui/material";
 //
 import Iconify from "./Iconify";
 import { isAdmin } from "../utils/api";
+import { NAV, isActivePath } from "../layouts/dashboard/config";
 
 // ----------------------------------------------------------------------
-
-const icon = (name) => <Iconify icon={name} width={22} height={22} />;
-
-const NAV = [
-  {
-    subheader: "Overview",
-    items: [
-      { title: "Dashboard", path: "/dashboard/app", icon: icon("eva:pie-chart-2-fill") },
-      { title: "Attendance", path: "/dashboard/attendance", icon: icon("eva:person-done-fill") },
-      { title: "Calendar", path: "/dashboard/callender", icon: icon("eva:calendar-fill") },
-    ],
-  },
-  {
-    subheader: "Management",
-    items: [
-      { title: "Members", path: "/dashboard/members", icon: icon("eva:people-fill") },
-      { title: "Trainers", path: "/dashboard/trainers", icon: icon("mdi:whistle") },
-      { title: "Sport types", path: "/dashboard/sportType", icon: icon("eva:grid-fill") },
-      { title: "Payments", path: "/dashboard/payment", icon: icon("eva:credit-card-fill") },
-      { title: "Products", path: "/dashboard/products", icon: icon("eva:shopping-bag-fill") },
-    ],
-  },
-  {
-    subheader: "Administration",
-    adminOnly: true,
-    items: [{ title: "Staff accounts", path: "/dashboard/staff", icon: icon("eva:person-add-fill") }],
-  },
-];
 
 const ItemStyle = styled((props) => <ListItemButton disableGutters {...props} />)(({ theme }) => ({
   ...theme.typography.body2,
@@ -63,28 +36,61 @@ const SubheaderStyle = styled((props) => <ListSubheader disableSticky disableGut
 NavItem.propTypes = {
   item: PropTypes.object.isRequired,
   active: PropTypes.bool,
+  collapsed: PropTypes.bool,
 };
 
-function NavItem({ item, active }) {
+function NavItem({ item, active, collapsed }) {
+  const icon = <Iconify icon={item.icon} width={22} height={22} />;
+
+  if (collapsed) {
+    return (
+      <Tooltip title={item.title} placement="right" arrow>
+        <ItemStyle
+          component={RouterLink}
+          to={item.path}
+          className={active ? "active" : ""}
+          aria-label={item.title}
+          sx={{ mx: 1.5, px: 0, justifyContent: "center", height: 48 }}
+        >
+          {icon}
+        </ItemStyle>
+      </Tooltip>
+    );
+  }
+
   return (
     <ItemStyle component={RouterLink} to={item.path} className={active ? "active" : ""}>
-      <ListItemIcon sx={{ minWidth: 36, color: "inherit" }}>{item.icon}</ListItemIcon>
+      <ListItemIcon sx={{ minWidth: 36, color: "inherit" }}>{icon}</ListItemIcon>
       <ListItemText disableTypography primary={item.title} />
     </ItemStyle>
   );
 }
 
-export default function NavSection() {
+NavSection.propTypes = {
+  collapsed: PropTypes.bool,
+};
+
+export default function NavSection({ collapsed = false }) {
   const { pathname } = useLocation();
   const admin = isAdmin();
-  const match = (path) => !!matchPath({ path, end: false, caseSensitive: false }, pathname);
+  const groups = NAV.filter((group) => !group.adminOnly || admin);
 
   return (
     <Box component="nav" aria-label="Main">
-      {NAV.filter((group) => !group.adminOnly || admin).map((group) => (
-        <List key={group.subheader} disablePadding subheader={<SubheaderStyle>{group.subheader}</SubheaderStyle>}>
+      {groups.map((group, index) => (
+        <List
+          key={group.subheader}
+          disablePadding
+          subheader={
+            collapsed ? (
+              index > 0 && <Divider sx={{ mx: 2.5, my: 1.5 }} />
+            ) : (
+              <SubheaderStyle>{group.subheader}</SubheaderStyle>
+            )
+          }
+        >
           {group.items.map((item) => (
-            <NavItem key={item.path} item={item} active={match(item.path)} />
+            <NavItem key={item.path} item={item} active={isActivePath(item.path, pathname)} collapsed={collapsed} />
           ))}
         </List>
       ))}

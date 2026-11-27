@@ -18,7 +18,13 @@ export default function GlobalStyles() {
         html: {
           width: '100%',
           height: '100%',
-          WebkitOverflowScrolling: 'touch'
+          WebkitOverflowScrolling: 'touch',
+          // keep the fixed top bar from covering a field or anchor the browser scrolls to
+          scrollPaddingTop: 96,
+          // glide for in-page jumps (anchors, scrollIntoView, "back to top"); wheel/touch stay native
+          '@media (prefers-reduced-motion: no-preference)': {
+            scrollBehavior: 'smooth'
+          }
         },
         body: {
           width: '100%',

@@ -70,7 +70,8 @@ export default function DashboardApp() {
               color="success"
               icon="eva:trending-up-fill"
               label="Total income"
-              value={`${fNumber(data.totalIncome || 0)} DHS`}
+              value={fNumber(data.totalIncome || 0)}
+              caption="DHS from all payments"
             />
           </Grid>
 

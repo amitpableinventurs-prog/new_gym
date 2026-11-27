@@ -36,7 +36,8 @@ export function StatCard({ icon, label, value, caption, color = "primary", loadi
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {label}
         </Typography>
-        <Typography variant="h4" noWrap>
+        {/* if a very large value is still cut off on a narrow card, hovering shows it in full */}
+        <Typography variant="h4" noWrap title={loading || typeof value !== "string" ? undefined : value}>
           {loading ? <Skeleton width={60} /> : value}
         </Typography>
         {caption && (
