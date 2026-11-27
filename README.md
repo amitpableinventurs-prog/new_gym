@@ -37,7 +37,10 @@ To get started with Gym Manager, follow these steps:
    `REACT_APP_API_URL=http://localhost:3002`
 4. Go to `server` folder, install the dependencies using `npm install`, and copy
    `server/.env.example` to `server/.env` (set `MONGO_URI`, `API_PORT`, `BASE_URL` and `CLIENT_URL`)
-5. Initialise the database (roles + first admin account) with `npm run seed` in the server folder
+5. Initialise the database (roles + first admin account) with `npm run seed` in the server folder.
+   Optional: `npm run seed:demo` fills it with demo sport types, trainers, members, payments,
+   attendance, classes and products (run it again to refresh; `npm run seed:demo -- --clear` removes them;
+   your own entries are never touched)
 6. Start the backend server using `npm start` on the server folder
 7. Start the development server using `npm start` on the client folder
 8. Navigate to `http://localhost:3000` and log in with the seeded admin account
